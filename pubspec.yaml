@@ -1,0 +1,49 @@
+name: life_manager
+description: Life Manager - an offline app to track, manage and grow every area of life.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State
+  flutter_riverpod: ^2.6.1
+
+  # Encrypted embedded database (SQLCipher)
+  sqflite_sqlcipher: ^3.1.0
+  sqflite_common: '>=2.4.0 <3.0.0'
+  path: ^1.9.0
+  path_provider: ^2.1.4
+
+  # Security
+  flutter_secure_storage: ^9.2.2
+  local_auth: ^2.3.0
+  crypto: ^3.0.5
+
+  # Local reminders
+  flutter_local_notifications: ^17.2.4
+  timezone: ^0.9.4
+  flutter_timezone: ^3.0.1
+
+  # Reports, backup, sharing
+  pdf: ^3.11.1
+  printing: ^5.13.4
+  share_plus: ^10.1.2
+  file_picker: ^8.1.2
+
+  # Health Connect / HealthKit import (steps, sleep)
+  health: ^11.0.0
+  image: 4.10.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  sqflite_common_ffi: ^2.3.4
+
+flutter:
+  uses-material-design: true

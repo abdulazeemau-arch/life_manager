@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/theme.dart';
@@ -205,8 +209,22 @@ class SettingsScreen extends ConsumerWidget {
                 await SecurityService.instance.setPin(pin);
                 if (context.mounted) showSnack(context, 'PIN changed');
               }),
-            tile('🛡️', 'Encryption', subtitle: 'Always on · your data never leaves this device', trailing: const Icon(Icons.check, color: Pal.good)),
-            tile('⬆️', 'Export backup', subtitle: 'Password-protected file', onTap: () => _export(context, ref)),
+            tile(
+              '🛡️',
+              'Encryption',
+              subtitle: DbService.usesSqlCipher
+                  ? 'Always on · your data never leaves this device'
+                  : 'Windows database is not encrypted at rest',
+              trailing: DbService.usesSqlCipher
+                  ? const Icon(Icons.check, color: Pal.good)
+                  : Icon(Icons.warning_amber_rounded, color: pal.down),
+            ),
+            tile(
+              '⬆️',
+              'Export backup',
+              subtitle: DbService.usesSqlCipher ? 'Password-protected file' : 'Unencrypted SQLite file',
+              onTap: () => _export(context, ref),
+            ),
             tile('⬇️', 'Restore backup', subtitle: 'Replaces all data on this device', onTap: () => _import(context, ref)),
           ]),
         ),
@@ -235,21 +253,41 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _export(BuildContext context, WidgetRef ref) async {
-    final pw = await promptText(context, 'Backup password', obscure: true, hint: 'At least 6 characters');
-    if (pw == null) return;
-    if (pw.length < 6) {
-      if (context.mounted) showSnack(context, 'Use at least 6 characters.');
-      return;
-    }
-    if (!context.mounted) return;
-    final pw2 = await promptText(context, 'Repeat the password', obscure: true);
-    if (pw2 != pw) {
-      if (context.mounted) showSnack(context, "Passwords didn't match.");
-      return;
+    String? password;
+    if (DbService.usesSqlCipher) {
+      password = await promptText(context, 'Backup password', obscure: true, hint: 'At least 6 characters');
+      if (password == null) return;
+      if (password.length < 6) {
+        if (context.mounted) showSnack(context, 'Use at least 6 characters.');
+        return;
+      }
+      if (!context.mounted) return;
+      final confirmation = await promptText(context, 'Repeat the password', obscure: true);
+      if (confirmation != password) {
+        if (context.mounted) showSnack(context, "Passwords didn't match.");
+        return;
+      }
     }
     try {
-      final path = await DbService.exportBackup(ref.read(appDbProvider), pw);
-      await Share.shareXFiles([XFile(path)], subject: 'Life Manager backup', text: 'Life Manager backup (password protected)');
+      final path = await DbService.exportBackup(ref.read(appDbProvider), password: password);
+      if (defaultTargetPlatform == TargetPlatform.windows) {
+        final destination = await FilePicker.platform.saveFile(
+          dialogTitle: 'Save Life Manager backup',
+          fileName: p.basename(path),
+          type: FileType.custom,
+          allowedExtensions: const ['lmdb'],
+        );
+        if (destination != null) {
+          await File(path).copy(destination);
+          if (context.mounted) showSnack(context, 'Backup saved. This Windows backup is not encrypted.');
+        }
+      } else {
+        await Share.shareXFiles(
+          [XFile(path)],
+          subject: 'Life Manager backup',
+          text: 'Life Manager backup (password protected)',
+        );
+      }
     } catch (e) {
       if (context.mounted) showSnack(context, 'Backup failed: $e');
     }
@@ -258,13 +296,19 @@ class SettingsScreen extends ConsumerWidget {
   Future<void> _import(BuildContext context, WidgetRef ref) async {
     final ok = await confirmDialog(context, 'Restore backup?', 'All data on this device will be replaced by the backup.', confirm: 'Continue');
     if (!ok) return;
-    final res = await FilePicker.platform.pickFiles(type: FileType.any);
+    final res = await FilePicker.platform.pickFiles(
+      type: defaultTargetPlatform == TargetPlatform.windows ? FileType.custom : FileType.any,
+      allowedExtensions: defaultTargetPlatform == TargetPlatform.windows ? const ['lmdb'] : null,
+    );
     final path = res?.files.single.path;
     if (path == null || !context.mounted) return;
-    final pw = await promptText(context, 'Backup password', obscure: true);
-    if (pw == null) return;
+    String? password;
+    if (DbService.usesSqlCipher) {
+      password = await promptText(context, 'Backup password', obscure: true);
+      if (password == null) return;
+    }
     try {
-      await DbService.importBackup(ref.read(appDbProvider), path, pw);
+      await DbService.importBackup(ref.read(appDbProvider), path, password: password);
       await afterChange(ref, reschedule: true);
       if (context.mounted) showSnack(context, 'Backup restored ✓');
     } catch (e) {

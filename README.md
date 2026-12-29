@@ -1,7 +1,7 @@
 # Life Manager
 
-An offline Flutter app (iPhone + Android) for tracking, managing and growing in every key area of life.
-No backend, no account. All data lives in one encrypted SQLite file on the device.
+An offline Flutter app (iPhone, Android and Windows desktop) for tracking, managing and growing in every key area of life.
+No backend, no account. Data is stored in a local SQLite file, encrypted with SQLCipher on mobile.
 
 - Design document: [`../Life-Manager-App.md`](../Life-Manager-App.md)
 - UX/UI prototype: [`../prototype/index.html`](../prototype/index.html)
@@ -19,7 +19,7 @@ No backend, no account. All data lives in one encrypted SQLite file on the devic
 | Money | Expenses / income, monthly budgets with alerts, need vs want, recurring bills / salary / SIPs, investments (holdings, valuations, allocation, growth), debts, net worth |
 | Time | Start / stop timer, manual entries, Pomodoro, timeline, time by area, productive vs unproductive, planned vs actual, burnout warning |
 | Stats | On-device insights, this month vs last month, XP / levels / badges, monthly summary and year in review with PDF export |
-| Privacy | SQLCipher encryption (key in Keychain / Keystore), PIN + biometric app lock, password-protected backup and restore |
+| Privacy | SQLCipher-encrypted mobile data and password-protected backups; Windows local SQLite and backups are unencrypted |
 | Reminders | Local notifications for activities, check-in, birthdays and bills |
 | Health | Import steps and sleep from Health Connect / HealthKit |
 
@@ -43,7 +43,7 @@ test/
 
 ## Tech notes
 
-- **Database:** `sqflite_sqlcipher` (SQLite + SQLCipher) with plain SQL; no code generation needed.
+- **Database:** `sqflite_sqlcipher` (SQLite + SQLCipher) on Android/iOS and `sqflite_common_ffi` on Windows. Windows database files and `.lmdb` backups are not encrypted at rest.
 - **State:** `flutter_riverpod`. Every write calls `afterChange()`, which bumps a revision counter so screens reload, then checks for newly earned badges.
 - **Charts:** drawn with `CustomPainter` following the prototype's validated palette (`lib/app/theme.dart`).
 - **Scoring:** see `lib/domain/scoring.dart` and section 11.3 of the design doc.

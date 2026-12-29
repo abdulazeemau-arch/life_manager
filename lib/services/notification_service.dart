@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -24,12 +25,15 @@ class NotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
+  bool get _supported => defaultTargetPlatform != TargetPlatform.windows;
+
   static const _details = NotificationDetails(
     android: AndroidNotificationDetails('reminders', 'Reminders', channelDescription: 'Activity, check-in and bill reminders'),
     iOS: DarwinNotificationDetails(),
   );
 
   Future<void> init() async {
+    if (!_supported) return;
     try {
       tzdata.initializeTimeZones();
       final name = await FlutterTimezone.getLocalTimezone();
@@ -54,7 +58,7 @@ class NotificationService {
   }
 
   Future<void> requestPermission() async {
-    if (!_ready) return;
+    if (!_supported || !_ready) return;
     try {
       await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
       await _plugin
@@ -94,7 +98,7 @@ class NotificationService {
 
   /// Cancels and re-creates every reminder from current data. Capped at 60 (iOS limit is 64).
   Future<void> rescheduleAll(Repos r) async {
-    if (!_ready) return;
+    if (!_supported || !_ready) return;
     try {
       await _plugin.cancelAll();
       final settings = await r.profile.settings();

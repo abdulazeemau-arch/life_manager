@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -46,6 +47,11 @@ class PdfService {
         ],
       ),
     );
-    await Printing.sharePdf(bytes: await doc.save(), filename: filename);
+    final bytes = await doc.save();
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      await Printing.layoutPdf(name: filename, onLayout: (_) async => bytes);
+    } else {
+      await Printing.sharePdf(bytes: bytes, filename: filename);
+    }
   }
 }
